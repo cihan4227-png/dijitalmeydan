@@ -1,20 +1,22 @@
 
 import React, { useState } from 'react';
 import { 
-  Lock, ChefHat, Store, FolderPlus, Edit2, Star, X, CheckCircle, ArrowLeft, 
+  Lock, ChefHat, Store, FolderPlus, Edit2, Star, X, CheckCircle, ArrowLeft, ArrowRight,
   Palette, Image as ImageIcon, RefreshCcw, Trash2, Bike, Plus, Sparkles, 
   MapPin, Utensils, MessageCircle, Box, AlertTriangle, Home, DollarSign,
   Maximize, LayoutGrid, Thermometer, Layers, Calendar, FileText, Camera,
-  Map, Grid3X3, Wand2, Crop, Aperture, Sun, Download
+  Map, Grid3X3, HelpCircle, Info, Megaphone, CreditCard, TrendingUp, Wallet
 } from 'lucide-react';
-import { User, Post, Listing, Complaint, MenuTemplate, MenuItem } from '../types';
+import { User, Post, Listing, Complaint, MenuTemplate, MenuItem, PostType } from '../types';
 import { MenuCard } from './PostCards';
+import { VILLAGES } from '../constants';
 
 interface AddContentViewProps {
   user: User | null;
   onAddPost: (post: Post) => void;
   onAddListing: (listing: Listing) => void;
   onAddComplaint: (complaint: Complaint) => void;
+  onUpdateUser: (user: User) => void;
   setActiveTab: (tab: string) => void;
 }
 
@@ -48,25 +50,29 @@ const VIBRANT_COLORS = [
 ];
 
 // Real Estate Options
-const CATALCA_LOCATIONS = [
-    "Çatalca Merkez", "Akalan", "Atatürk", "Aydınlar", "Bahşayiş", "Başak", "Belgrat", 
-    "Celepköy", "Çakıl", "Çanakça", "Çiftlikköy", "Dağyenice", "Elbasan", "Fatih", 
-    "Ferhatpaşa", "Gökçeali", "Gümüşpınar", "Hallaçlı", "Hisarbeyli", "İhsaniye", 
-    "İnceğiz", "İzzettin", "Kabakça", "Kaleiçi", "Kalfa", "Karacaköy", "Karamandere", 
-    "Kestanelik", "Kızılcaali", "Muratbey", "Nakkaş", "Oklalı", "Ormanlı", "Ovayenice", 
-    "Örcünlü", "Subaşı", "Yalıköy", "Yaylacık", "Yazlık"
-];
+const CATALCA_LOCATIONS = VILLAGES; 
 const ROOM_OPTIONS = ["1+0", "1+1", "2+1", "3+1", "4+1", "5+1", "Villa", "Dükkan"];
 const HEATING_OPTIONS = ["Doğalgaz (Kombi)", "Merkezi", "Merkezi (Pay Ölçer)", "Soba", "Klima", "Yerden Isıtma", "Yok"];
 const FLOOR_OPTIONS = ["Bahçe Katı", "Giriş Katı", "1. Kat", "2. Kat", "3. Kat", "4. Kat", "5+ Kat", "Çatı Katı"];
 const ZONING_OPTIONS = ["Konut İmarlı", "Ticari İmarlı", "Sanayi İmarlı", "Tarla", "Bağ/Bahçe", "Zeytinlik", "Sit Alanı"];
 
-export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost, onAddListing, onAddComplaint, setActiveTab }) => {
+export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost, onAddListing, onAddComplaint, onUpdateUser, setActiveTab }) => {
   const [subFlow, setSubFlow] = useState<string | null>(null);
   const [addType, setAddType] = useState<string>('post');
   
+  // Post Builder State
+  const [postText, setPostText] = useState('');
+  const [selectedVillage, setSelectedVillage] = useState('');
+  const [selectedPostType, setSelectedPostType] = useState<PostType>('personal');
+
+  // Ad Builder State
+  const [adDuration, setAdDuration] = useState<number>(1);
+  const [adContent, setAdContent] = useState('');
+  const [adTitle, setAdTitle] = useState('');
+  const [adPrice, setAdPrice] = useState(50); // 1 Day = 50 TL
+
   // Estate Flow State
-  const [estateFlow, setEstateFlow] = useState<'menu' | 'form' | 'photoEditor'>('menu');
+  const [showEstateMenu, setShowEstateMenu] = useState(true);
   const [listingCategory, setListingCategory] = useState<'Konut' | 'Arazi'>('Konut');
   
   // Menu Builder State
@@ -110,11 +116,6 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
   // Temporary states for adding items to specific categories
   const [newItemTexts, setNewItemTexts] = useState<{[key: number]: string}>({});
 
-  // Photo Editor State
-  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
-  const [photoFilter, setPhotoFilter] = useState<'none' | 'enhanced' | 'hdr'>('none');
-
-
   if (!user) return (
     <div className="flex h-screen items-center justify-center flex-col p-4">
       <Lock className="text-gray-300 mb-4" size={48}/>
@@ -127,12 +128,64 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
   // --- HANDLERS ---
 
   const handleCallCourier = () => {
-      // Mock functionality
       const confirmed = window.confirm("Yakındaki müsait kuryelere çağrı gönderilsin mi?");
       if(confirmed) {
-          alert("Çağrı oluşturuldu! En yakın kurye (Moto Kurye Programı) yönlendiriliyor.");
+          alert("Çağrı oluşturuldu! En yakın kurye yönlendiriliyor.");
           setActiveTab('home');
       }
+  };
+
+  const handlePublishAd = () => {
+      if (!user || !user.wallet) return;
+      
+      if (user.wallet.balance < adPrice) {
+          alert("Yetersiz bakiye! Lütfen cüzdanınıza para yükleyin.");
+          return;
+      }
+
+      const confirmed = window.confirm(`Bu işlem için cüzdanınızdan ${adPrice} TL çekilecektir. Onaylıyor musunuz?`);
+      if (!confirmed) return;
+
+      // 1. Deduct Balance
+      const updatedWallet = {
+          balance: user.wallet.balance - adPrice,
+          transactions: [
+              {
+                  id: Date.now(),
+                  type: 'debit' as const,
+                  amount: adPrice,
+                  description: `Reklam (${adDuration} Gün) - ${adTitle}`,
+                  date: 'Bugün'
+              },
+              ...user.wallet.transactions
+          ]
+      };
+      onUpdateUser({ ...user, wallet: updatedWallet });
+
+      // 2. Create Sponsored Post
+      onAddPost({
+          id: Date.now(),
+          type: 'business',
+          isSponsored: true,
+          adDuration: adDuration,
+          dealTitle: adTitle,
+          content: adContent,
+          user: {
+            id: user.id,
+            name: user.name,
+            avatar: user.avatar || user.name[0],
+            type: 'business',
+            verified: user.isVerified
+          },
+          timestamp: "Sponsorlu",
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          ctaText: "Detaylı Bilgi",
+          images: [STOCK_IMAGES[0]] // Mock image for ad
+      });
+
+      setActiveTab('forum');
   };
 
   const handleAddCategory = () => {
@@ -170,7 +223,6 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
           )
       });
       
-      // Clear input for this category
       setNewItemTexts({ ...newItemTexts, [catId]: '' });
   };
 
@@ -184,26 +236,53 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
   };
 
   const handleMenuPublish = () => {
-      // Flatten items to check if empty
       const hasItems = menuData.categories.some(c => c.items.length > 0);
-      
       if (!menuData.title || !hasItems || !menuData.price) return;
 
       onAddPost({
           id: Date.now(),
-          user: user.name,
-          avatar: user.name[0],
-          time: "Şimdi",
+          type: 'business',
+          user: {
+            id: user.id,
+            name: user.name,
+            avatar: user.avatar || user.name[0],
+            type: user.type === 'business' ? 'business' : 'personal',
+            verified: user.isVerified
+          },
+          timestamp: "Şimdi",
           likes: 0,
           comments: 0,
+          shares: 0,
           templateType: 'menu',
           menuData: menuData
       });
       setActiveTab('forum');
   };
 
+  const handleStandardPostPublish = () => {
+      if(!postText) return;
+      onAddPost({
+          id: Date.now(),
+          type: selectedPostType,
+          user: {
+            id: user.id,
+            name: user.name,
+            avatar: user.avatar || user.name[0],
+            type: user.type === 'business' ? 'business' : 'personal',
+            verified: user.isVerified
+          },
+          timestamp: "Şimdi",
+          content: postText,
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          village: selectedVillage || 'Merkez',
+          problemStatus: selectedPostType === 'problem' ? 'pending' : undefined
+      });
+      setActiveTab('forum');
+  }
+
   const handleEstatePublish = () => {
-      // Combine rich details into description for now since backend is mocked
       let richDescription = `${estateData.desc}\n\n--- ÖZELLİKLER ---\n`;
       richDescription += `📐 Alan: ${estateData.m2} m²\n`;
 
@@ -223,655 +302,495 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
           title: estateData.title,
           price: estateData.price,
           location: estateData.location,
-          type: estateData.type, // Satılık/Kiralık
+          type: estateData.type,
           category: 'estate',
           owner: user.name,
           ownerId: user.id,
-          image: "https://images.unsplash.com/photo-1600596542815-22b4899975d6?auto=format&fit=crop&q=80&w=800", // Default Mock Image
+          image: "https://images.unsplash.com/photo-1600596542815-22b4899975d6?auto=format&fit=crop&q=80&w=800",
           desc: richDescription.trim(),
           date: "Yeni"
       });
       setActiveTab('estate');
   };
 
+  // --- RENDER SUB-FLOWS ---
+
   const renderMenuBuilder = () => (
-    <div className="p-4 animate-fadeIn pb-24 bg-gray-50 min-h-screen">
-        <div className="flex items-center mb-4 sticky top-0 bg-gray-50 z-10 py-2">
-            <button onClick={() => setSubFlow(null)} className="p-2 bg-white border border-gray-200 shadow-sm rounded-full mr-3 hover:bg-gray-100"><ArrowLeft size={20} className="text-gray-700"/></button>
-            <h2 className="font-bold text-xl text-gray-800">Menü Tasarımcısı</h2>
-        </div>
+      <div className="p-4 pb-32 space-y-5 animate-fadeIn">
+          <div className="flex items-center mb-4 sticky top-0 bg-gray-50 z-10 py-2">
+               <button onClick={() => setSubFlow(null)} className="p-2 bg-white border border-gray-200 shadow-sm rounded-full mr-3 hover:bg-gray-100"><ArrowLeft size={20} className="text-gray-700"/></button>
+               <h2 className="font-bold text-xl text-gray-800">Menü Oluştur</h2>
+          </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* --- CONTROLS --- */}
-            <div className="space-y-6">
-                
-                {/* THEME SELECTOR */}
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-                   <label className="block text-xs font-extrabold text-gray-500 mb-3 uppercase tracking-wide flex items-center">
-                      <Palette size={14} className="mr-1"/> Tasarım Şablonu
-                   </label>
-                   <div className="grid grid-cols-3 gap-2">
+          {/* PREVIEW AREA */}
+          <div className="flex justify-center mb-6">
+              <div className="w-3/4 transform hover:scale-105 transition-transform duration-300">
+                  <MenuCard data={menuData} restaurantName={user?.name || "Restoran Adı"} />
+              </div>
+          </div>
+
+          {/* THEME & STYLE CONTROLS */}
+          <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-4">
+              <div>
+                  <label className="text-xs font-bold text-gray-400 uppercase mb-2 block">Tasarım Teması</label>
+                  <div className="flex space-x-2">
+                      {['modern', 'elegant', 'vibrant'].map(t => (
+                          <button 
+                              key={t}
+                              onClick={() => setMenuData({ ...menuData, theme: t as any })}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize border-2 transition-all ${menuData.theme === t ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-100 bg-gray-50 text-gray-500'}`}
+                          >
+                              {t}
+                          </button>
+                      ))}
+                  </div>
+              </div>
+              
+              {menuData.theme === 'vibrant' && (
+                  <div>
+                      <label className="text-xs font-bold text-gray-400 uppercase mb-2 block">Vurgu Rengi</label>
+                      <div className="flex space-x-2">
+                          {VIBRANT_COLORS.map(c => (
+                              <button 
+                                  key={c} 
+                                  onClick={() => setMenuData({ ...menuData, accentColor: c })}
+                                  className={`w-8 h-8 rounded-full border-2 ${menuData.accentColor === c ? 'border-gray-400 scale-110' : 'border-transparent'}`}
+                                  style={{ backgroundColor: c }}
+                              />
+                          ))}
+                      </div>
+                  </div>
+              )}
+          </div>
+
+          {/* CONTENT EDITING */}
+          <div className="space-y-4">
+              <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-3">
+                  <input 
+                      value={menuData.title}
+                      onChange={(e) => setMenuData({ ...menuData, title: e.target.value })}
+                      className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                      placeholder="Menü Başlığı (Örn: Günün Menüsü)"
+                  />
+                  <div className="relative">
+                      <input 
+                          value={menuData.price}
+                          onChange={(e) => setMenuData({ ...menuData, price: e.target.value })}
+                          className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none pl-10"
+                          placeholder="Toplam Fiyat"
+                      />
+                      <div className="absolute left-3 top-3 text-gray-400 font-bold">₺</div>
+                  </div>
+              </div>
+
+              {menuData.categories.map((cat) => (
+                  <div key={cat.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 relative group">
+                      <button onClick={() => handleRemoveCategory(cat.id)} className="absolute top-2 right-2 text-gray-300 hover:text-red-500"><X size={16}/></button>
+                      
+                      <input 
+                          value={cat.title}
+                          onChange={(e) => handleUpdateCategoryTitle(cat.id, e.target.value)}
+                          className="w-full mb-3 font-bold text-sm text-indigo-600 border-b border-gray-100 pb-1 outline-none placeholder-indigo-300"
+                          placeholder="Kategori Başlığı (Örn: Ana Yemek)"
+                      />
+
+                      <div className="space-y-2 mb-3">
+                          {cat.items.map(item => (
+                              <div key={item.id} className="flex justify-between items-center bg-gray-50 p-2 rounded-lg group/item">
+                                  <span className="text-sm text-gray-700">{item.text}</span>
+                                  <button onClick={() => handleRemoveItemFromCategory(cat.id, item.id)} className="text-gray-300 hover:text-red-500"><Trash2 size={14}/></button>
+                              </div>
+                          ))}
+                      </div>
+
+                      <div className="flex items-center space-x-2">
+                          <input 
+                              value={newItemTexts[cat.id] || ''}
+                              onChange={(e) => setNewItemTexts({ ...newItemTexts, [cat.id]: e.target.value })}
+                              onKeyDown={(e) => e.key === 'Enter' && handleAddItemToCategory(cat.id)}
+                              className="flex-1 p-2 bg-gray-50 rounded-lg text-sm outline-none border border-transparent focus:border-indigo-200 transition-colors"
+                              placeholder="Yeni yemek/içecek ekle..."
+                          />
+                          <button onClick={() => handleAddItemToCategory(cat.id)} className="bg-indigo-100 text-indigo-600 p-2 rounded-lg hover:bg-indigo-200"><Plus size={18}/></button>
+                      </div>
+                  </div>
+              ))}
+
+              <button onClick={handleAddCategory} className="w-full py-3 border-2 border-dashed border-gray-300 rounded-xl text-gray-500 font-bold hover:border-indigo-400 hover:text-indigo-500 transition-colors flex items-center justify-center">
+                  <Plus size={18} className="mr-2"/> Yeni Kategori Ekle
+              </button>
+          </div>
+
+          {/* ACTIONS */}
+          <div className="pt-4">
+              <button onClick={handleMenuPublish} className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-colors">
+                  Menüyü Yayınla
+              </button>
+          </div>
+      </div>
+  );
+
+  const renderAdBuilder = () => (
+      <div className="p-4 pb-32 space-y-5 animate-fadeIn">
+          <div className="flex items-center mb-4 sticky top-0 bg-gray-50 z-10 py-2">
+              <button onClick={() => setSubFlow(null)} className="p-2 bg-white border border-gray-200 shadow-sm rounded-full mr-3 hover:bg-gray-100"><ArrowLeft size={20} className="text-gray-700"/></button>
+              <h2 className="font-bold text-xl text-gray-800">Reklam Oluştur</h2>
+          </div>
+
+          {/* Campaign Details */}
+          <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-3">
+              <h3 className="font-bold text-sm text-gray-700 uppercase border-b border-gray-100 pb-2">Kampanya Detayları</h3>
+              <input 
+                  value={adTitle}
+                  onChange={e => setAdTitle(e.target.value)}
+                  className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-bold text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  placeholder="Reklam Başlığı (Örn: %20 Yaz İndirimi)"
+              />
+              <textarea 
+                  value={adContent}
+                  onChange={e => setAdContent(e.target.value)}
+                  className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium text-gray-700 focus:ring-2 focus:ring-indigo-500 outline-none h-24 resize-none"
+                  placeholder="Kampanya açıklamasını buraya yazın..."
+              />
+          </div>
+
+          {/* Duration & Budget */}
+          <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-3">
+              <h3 className="font-bold text-sm text-gray-700 uppercase border-b border-gray-100 pb-2">Süre ve Bütçe</h3>
+              <div className="grid grid-cols-3 gap-2">
+                  {[
+                      { days: 1, price: 50, label: '1 Gün' },
+                      { days: 3, price: 120, label: '3 Gün (Popüler)' },
+                      { days: 7, price: 250, label: '1 Hafta' }
+                  ].map(opt => (
                       <button 
-                        onClick={() => setMenuData({...menuData, theme: 'modern'})}
-                        className={`p-3 rounded-xl border-2 text-xs font-bold transition-all flex flex-col items-center justify-center space-y-1 ${menuData.theme === 'modern' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-100 bg-gray-50 text-gray-500'}`}
+                          key={opt.days}
+                          onClick={() => { setAdDuration(opt.days); setAdPrice(opt.price); }}
+                          className={`p-3 rounded-xl border-2 flex flex-col items-center justify-center transition-all ${adDuration === opt.days ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
                       >
-                         <span className="w-full h-2 bg-gray-800 rounded-full mb-1"></span>
-                         <span>Modern</span>
+                          <span className="text-xs font-bold mb-1">{opt.label}</span>
+                          <span className="text-lg font-black">{opt.price} ₺</span>
                       </button>
-                      <button 
-                        onClick={() => setMenuData({...menuData, theme: 'elegant'})}
-                        className={`p-3 rounded-xl border-2 text-xs font-bold transition-all flex flex-col items-center justify-center space-y-1 ${menuData.theme === 'elegant' ? 'border-stone-600 bg-stone-50 text-stone-700' : 'border-gray-100 bg-gray-50 text-gray-500'}`}
-                      >
-                         <span className="w-full h-2 bg-[#fdfbf7] border border-gray-300 rounded-full mb-1"></span>
-                         <span>Klasik</span>
-                      </button>
-                      <button 
-                        onClick={() => setMenuData({...menuData, theme: 'vibrant'})}
-                        className={`p-3 rounded-xl border-2 text-xs font-bold transition-all flex flex-col items-center justify-center space-y-1 ${menuData.theme === 'vibrant' ? 'border-orange-600 bg-orange-50 text-orange-700' : 'border-gray-100 bg-gray-50 text-gray-500'}`}
-                      >
-                         <span className="w-full h-2 bg-orange-500 rounded-full mb-1"></span>
-                         <span>Canlı</span>
-                      </button>
-                   </div>
+                  ))}
+              </div>
+          </div>
 
-                   {/* Vibrant Color Picker */}
-                   {menuData.theme === 'vibrant' && (
-                       <div className="mt-4 animate-fadeIn">
-                           <label className="block text-[10px] font-bold text-gray-400 mb-2 uppercase">Renk Teması</label>
-                           <div className="flex flex-wrap gap-2">
-                               {VIBRANT_COLORS.map(color => (
-                                   <button 
-                                      key={color}
-                                      onClick={() => setMenuData({...menuData, accentColor: color})}
-                                      className={`w-8 h-8 rounded-full border-2 shadow-sm transition-transform ${menuData.accentColor === color ? 'scale-110 border-gray-400' : 'border-transparent scale-100'}`}
-                                      style={{ backgroundColor: color }}
-                                   />
-                               ))}
-                           </div>
-                       </div>
-                   )}
-                </div>
-
-                {/* LOGO SELECTOR */}
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-                    <div className="flex justify-between items-center mb-3">
-                        <label className="block text-xs font-extrabold text-gray-500 uppercase tracking-wide flex items-center">
-                            <Star size={14} className="mr-1"/> İşletme Logosu
-                        </label>
-                        <button onClick={() => setShowLogoSelector(!showLogoSelector)} className="text-indigo-600 text-xs font-bold flex items-center bg-indigo-50 px-2 py-1 rounded-md">
-                            <RefreshCcw size={12} className="mr-1"/> Seç
-                        </button>
-                    </div>
-
-                    {showLogoSelector && (
-                        <div className="grid grid-cols-5 gap-2 mb-3 animate-fadeIn">
-                            {MOCK_LOGOS.map((logo, i) => (
-                                <button key={i} onClick={() => { setMenuData({...menuData, logo: logo}); setShowLogoSelector(false); }} className="aspect-square rounded-lg overflow-hidden border-2 border-transparent hover:border-indigo-500 focus:border-indigo-500 relative p-1 bg-gray-50">
-                                    <img src={logo} className="w-full h-full object-contain rounded-full" alt="Logo Option"/>
-                                    {menuData.logo === logo && <div className="absolute inset-0 bg-indigo-500/30 flex items-center justify-center rounded-lg"><CheckCircle className="text-white" size={16}/></div>}
-                                </button>
-                            ))}
-                            {/* Option to remove logo */}
-                            <button onClick={() => { setMenuData({...menuData, logo: ''}); setShowLogoSelector(false); }} className="aspect-square rounded-lg border-2 border-dashed border-gray-300 flex items-center justify-center text-gray-400 hover:text-red-500 hover:border-red-300">
-                                <X size={16}/>
-                            </button>
-                        </div>
-                    )}
-                    
-                    <div className="flex items-center space-x-3 bg-gray-50 p-2 rounded-xl border border-gray-200">
-                        {menuData.logo ? (
-                            <img src={menuData.logo} className="w-10 h-10 rounded-full object-cover bg-white border border-gray-200" alt="Selected Logo"/>
-                        ) : (
-                            <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-400"><Store size={20}/></div>
-                        )}
-                        <span className="text-xs text-gray-500 font-medium">{menuData.logo ? 'Logo seçildi' : 'Varsayılan ikon kullanılacak'}</span>
-                    </div>
-                </div>
-                
-                {/* IMAGE SELECTOR */}
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
-                    <div className="flex justify-between items-center mb-3">
-                        <label className="block text-xs font-extrabold text-gray-500 uppercase tracking-wide flex items-center">
-                            <ImageIcon size={14} className="mr-1"/> Kapak Fotoğrafı
-                        </label>
-                        <button onClick={() => setShowImageSelector(!showImageSelector)} className="text-indigo-600 text-xs font-bold flex items-center bg-indigo-50 px-2 py-1 rounded-md">
-                            <RefreshCcw size={12} className="mr-1"/> Değiştir
-                        </button>
-                    </div>
-                    
-                    {showImageSelector && (
-                        <div className="grid grid-cols-4 gap-2 mb-3 animate-fadeIn">
-                            {STOCK_IMAGES.map((img, i) => (
-                                <button key={i} onClick={() => { setMenuData({...menuData, customImage: img}); setShowImageSelector(false); }} className="aspect-square rounded-lg overflow-hidden border-2 border-transparent hover:border-indigo-500 focus:border-indigo-500 relative">
-                                    <img src={img} className="w-full h-full object-cover" alt="Stock"/>
-                                    {menuData.customImage === img && <div className="absolute inset-0 bg-indigo-500/30 flex items-center justify-center"><CheckCircle className="text-white" size={20}/></div>}
-                                </button>
-                            ))}
-                        </div>
-                    )}
-                    
-                    <div className="h-24 w-full rounded-xl overflow-hidden relative">
-                        <img src={menuData.customImage} className="w-full h-full object-cover" alt="Current"/>
-                    </div>
-                </div>
-
-                {/* CONTENT INPUTS */}
-                <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-                    <div>
-                        <label className="block text-xs font-extrabold text-gray-500 mb-1 uppercase">Menü Ana Başlığı</label>
-                        <input 
-                            value={menuData.title}
-                            onChange={e => setMenuData({...menuData, title: e.target.value})}
-                            className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 font-bold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
-                            placeholder="Örn: Günün Fırsat Menüsü"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-extrabold text-gray-500 mb-1 uppercase">İşletme Konumu</label>
-                        <input 
-                            value={menuData.location || ''}
-                            onChange={e => setMenuData({...menuData, location: e.target.value})}
-                            className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 font-bold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
-                            placeholder="Örn: Çatalca Meydan"
-                        />
-                    </div>
-
-                    <div>
-                         <div className="flex justify-between items-center mb-2">
-                            <label className="block text-xs font-extrabold text-gray-500 uppercase">Menü Kategorileri</label>
-                            <button onClick={handleAddCategory} className="text-[10px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2 py-1 rounded-md font-bold flex items-center">
-                                <FolderPlus size={12} className="mr-1"/> Kategori Ekle
-                            </button>
-                         </div>
-
-                        <div className="space-y-4">
-                            {menuData.categories.map((cat) => (
-                                <div key={cat.id} className="border border-gray-200 rounded-xl p-3 bg-gray-50/50">
-                                    {/* Category Title */}
-                                    <div className="flex items-center mb-3">
-                                        <Edit2 size={14} className="text-gray-400 mr-2"/>
-                                        <input 
-                                            value={cat.title}
-                                            onChange={(e) => handleUpdateCategoryTitle(cat.id, e.target.value)}
-                                            className="flex-1 bg-transparent border-b border-gray-300 text-sm font-bold text-gray-800 focus:border-indigo-500 outline-none px-1 py-0.5"
-                                            placeholder="Kategori Adı (Örn: Çorbalar)"
-                                        />
-                                        <button onClick={() => handleRemoveCategory(cat.id)} className="ml-2 text-red-400 hover:text-red-600"><Trash2 size={16}/></button>
-                                    </div>
-
-                                    {/* Add Item to Category */}
-                                    <div className="flex space-x-2 mb-2">
-                                        <input 
-                                            value={newItemTexts[cat.id] || ''}
-                                            onChange={e => setNewItemTexts({ ...newItemTexts, [cat.id]: e.target.value })}
-                                            onKeyDown={e => e.key === 'Enter' && handleAddItemToCategory(cat.id)}
-                                            className="flex-1 p-2 bg-white rounded-lg border border-gray-200 text-sm text-gray-800 placeholder-gray-400 outline-none focus:border-indigo-500"
-                                            placeholder="Ürün ekle (Enter)"
-                                        />
-                                        <button 
-                                            onClick={() => handleAddItemToCategory(cat.id)}
-                                            className="p-2 bg-indigo-600 text-white rounded-lg"
-                                        >
-                                            <Plus size={16}/>
-                                        </button>
-                                    </div>
-
-                                    {/* Items List */}
-                                    <div className="space-y-1">
-                                        {cat.items.map(item => (
-                                            <div key={item.id} className="flex justify-between items-center bg-white p-2 rounded-md border border-gray-100 text-sm text-gray-700">
-                                                <span>{item.text}</span>
-                                                <button onClick={() => handleRemoveItemFromCategory(cat.id, item.id)} className="text-gray-400 hover:text-red-500"><X size={14}/></button>
-                                            </div>
-                                        ))}
-                                        {cat.items.length === 0 && <p className="text-xs text-gray-400 italic px-1">Henüz ürün eklenmedi.</p>}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-extrabold text-gray-500 mb-1 uppercase">Toplam Menü Fiyatı</label>
-                        <input 
-                            value={menuData.price}
-                            onChange={e => setMenuData({...menuData, price: e.target.value})}
-                            className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 text-gray-900 font-bold focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none"
-                            placeholder="Örn: 150"
-                        />
-                    </div>
-                </div>
-                
-                <button 
-                    onClick={handleMenuPublish}
-                    className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-indigo-700 transition-colors"
-                >
-                    Menüyü Paylaş
-                </button>
-            </div>
-            
-            {/* --- LIVE PREVIEW --- */}
-            <div>
-                 <div className="sticky top-20">
-                    <div className="flex items-center justify-between mb-2 px-1">
-                        <label className="text-xs font-extrabold text-gray-500 uppercase flex items-center">
-                            <Sparkles size={14} className="mr-1 text-indigo-500"/> Canlı Önizleme
-                        </label>
-                        <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full font-bold border border-indigo-100">
-                            {user?.name}
-                        </span>
-                    </div>
-                    <div className="transform scale-95 origin-top">
-                        <MenuCard data={menuData} restaurantName={user?.name || "Restoran Adı"} />
-                    </div>
-                 </div>
-            </div>
-        </div>
-    </div>
+          {/* Payment Summary */}
+          <div className="bg-gradient-to-r from-indigo-600 to-purple-700 text-white p-5 rounded-2xl shadow-lg">
+              <div className="flex justify-between items-center mb-4">
+                  <span className="text-indigo-100 text-sm font-bold">Toplam Tutar</span>
+                  <span className="text-3xl font-black">{adPrice} ₺</span>
+              </div>
+              <div className="flex justify-between items-center mb-6 border-t border-white/20 pt-4">
+                  <span className="text-indigo-100 text-xs flex items-center"><Wallet size={14} className="mr-1"/> Cüzdan Bakiyesi</span>
+                  <span className="font-bold">{user?.wallet?.balance || 0} ₺</span>
+              </div>
+              
+              <button 
+                  onClick={handlePublishAd}
+                  disabled={(user?.wallet?.balance || 0) < adPrice}
+                  className="w-full bg-white text-indigo-700 py-3 rounded-xl font-bold shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                  {(user?.wallet?.balance || 0) < adPrice ? "Yetersiz Bakiye" : "Onayla ve Yayınla"}
+              </button>
+          </div>
+      </div>
   );
 
   const renderRealEstateForm = () => (
-    <div className="p-4 pb-32 space-y-5 animate-fadeIn">
-        <div className="flex items-center mb-4">
-            <button onClick={() => setEstateFlow('menu')} className="p-2 bg-white border border-gray-200 shadow-sm rounded-full mr-3 hover:bg-gray-100">
-                <ArrowLeft size={20} className="text-gray-700"/>
-            </button>
-            <h2 className="font-bold text-xl text-gray-800">Yeni İlan Ekle</h2>
-        </div>
-        
-        <div className="bg-blue-50 border-l-4 border-blue-600 p-4 rounded-r-xl">
-            <h2 className="font-bold text-xl text-blue-800 flex items-center"><Home className="mr-2"/> Profesyonel Emlak İlanı</h2>
-            <p className="text-blue-600 text-xs mt-1">Detaylı bilgiler girerek ilanınızın öne çıkmasını sağlayın.</p>
-        </div>
+     <div className="p-4 pb-32 space-y-4 animate-fadeIn">
+          <div className="flex items-center mb-2 sticky top-0 bg-gray-50 z-10 py-2">
+               <button onClick={() => setSubFlow(null)} className="p-2 bg-white border border-gray-200 shadow-sm rounded-full mr-3 hover:bg-gray-100"><ArrowLeft size={20} className="text-gray-700"/></button>
+               <h2 className="font-bold text-xl text-gray-800">Yeni İlan</h2>
+          </div>
 
-        {/* Category Switch: Residential vs Land */}
-        <div className="flex p-1 bg-gray-200 rounded-xl mb-2">
-            <button 
-                onClick={() => setListingCategory('Konut')}
-                className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition-all flex items-center justify-center ${listingCategory === 'Konut' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-            >
-                <Home size={16} className="mr-2"/> Konut / İşyeri
-            </button>
-            <button 
-                onClick={() => setListingCategory('Arazi')}
-                className={`flex-1 py-2.5 rounded-lg font-bold text-sm transition-all flex items-center justify-center ${listingCategory === 'Arazi' ? 'bg-white shadow-sm text-blue-700' : 'text-gray-500'}`}
-            >
-                <Map size={16} className="mr-2"/> Arsa / Arazi
-            </button>
-        </div>
+          {/* Category Toggle */}
+          <div className="flex bg-white p-1 rounded-xl border border-gray-200 shadow-sm">
+              <button 
+                  onClick={() => setListingCategory('Konut')}
+                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${listingCategory === 'Konut' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
+              >
+                  Konut
+              </button>
+              <button 
+                  onClick={() => setListingCategory('Arazi')}
+                  className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${listingCategory === 'Arazi' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
+              >
+                  Arsa / Tarla
+              </button>
+          </div>
 
-        {/* Transaction Type */}
-        <div className="flex p-1 bg-gray-100 rounded-xl">
-            <button 
-                onClick={() => setEstateData({...estateData, type: 'Satılık'})}
-                className={`flex-1 py-3 rounded-lg font-bold text-sm transition-all ${estateData.type === 'Satılık' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500'}`}
-            >
-                Satılık
-            </button>
-            <button 
-                onClick={() => setEstateData({...estateData, type: 'Kiralık'})}
-                className={`flex-1 py-3 rounded-lg font-bold text-sm transition-all ${estateData.type === 'Kiralık' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500'}`}
-            >
-                Kiralık
-            </button>
-        </div>
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
+              {/* Common Fields */}
+              <div className="space-y-4">
+                  <div>
+                      <label className="text-xs font-bold text-gray-500 mb-1 block">İlan Başlığı</label>
+                      <input 
+                          value={estateData.title}
+                          onChange={e => setEstateData({...estateData, title: e.target.value})}
+                          className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-indigo-100" 
+                          placeholder="Örn: Kalfaköy'de Satılık Müstakil Ev" 
+                      />
+                  </div>
 
-        {/* Basic Info */}
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-4">
-            <h3 className="font-bold text-gray-700 text-sm uppercase border-b border-gray-100 pb-2">Temel Bilgiler</h3>
-            <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-500">İlan Başlığı</label>
-                <input 
-                    value={estateData.title} 
-                    onChange={e => setEstateData({...estateData, title: e.target.value})}
-                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                    placeholder="Örn: Merkezde Lüks Daire" 
-                />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-500 flex items-center"><DollarSign size={12} className="mr-1"/> Fiyat (TL)</label>
-                    <input 
-                        type="number"
-                        value={estateData.price} 
-                        onChange={e => setEstateData({...estateData, price: e.target.value})}
-                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                        placeholder="0" 
-                    />
-                </div>
-                <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-500 flex items-center"><MapPin size={12} className="mr-1"/> Konum</label>
-                    <select 
-                        value={estateData.location} 
-                        onChange={e => setEstateData({...estateData, location: e.target.value})}
-                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black"
-                    >
-                        <option value="">Seçiniz</option>
-                        {CATALCA_LOCATIONS.map(loc => (
-                            <option key={loc} value={loc}>{loc}</option>
-                        ))}
-                    </select>
-                </div>
-            </div>
-        </div>
+                  <div className="grid grid-cols-2 gap-4">
+                      <div>
+                          <label className="text-xs font-bold text-gray-500 mb-1 block">Fiyat (TL)</label>
+                          <input 
+                              value={estateData.price}
+                              onChange={e => setEstateData({...estateData, price: e.target.value})}
+                              type="number"
+                              className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-indigo-100" 
+                              placeholder="0" 
+                          />
+                      </div>
+                      <div>
+                          <label className="text-xs font-bold text-gray-500 mb-1 block">Metrekare (m²)</label>
+                          <input 
+                              value={estateData.m2}
+                              onChange={e => setEstateData({...estateData, m2: e.target.value})}
+                              type="number"
+                              className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-indigo-100" 
+                              placeholder="0" 
+                          />
+                      </div>
+                  </div>
 
-        {/* Property Details - Conditional Rendering */}
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-4">
-            <h3 className="font-bold text-gray-700 text-sm uppercase border-b border-gray-100 pb-2">
-                {listingCategory === 'Konut' ? 'Mülk Özellikleri' : 'Arazi Özellikleri'}
-            </h3>
-            
-            <div className="grid grid-cols-2 gap-4">
-                {/* Common Field */}
-                <div className="space-y-1">
-                    <label className="text-xs font-bold text-gray-500 flex items-center"><Maximize size={12} className="mr-1"/> Metrekare</label>
-                    <input 
-                        type="number"
-                        value={estateData.m2} 
-                        onChange={e => setEstateData({...estateData, m2: e.target.value})}
-                        className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                        placeholder="m²" 
-                    />
-                </div>
+                  <div>
+                      <label className="text-xs font-bold text-gray-500 mb-1 block">Konum</label>
+                      <select 
+                          value={estateData.location}
+                          onChange={e => setEstateData({...estateData, location: e.target.value})}
+                          className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none focus:ring-2 focus:ring-indigo-100"
+                      >
+                          <option value="">Seçiniz</option>
+                          {CATALCA_LOCATIONS.map(loc => <option key={loc} value={loc}>{loc}</option>)}
+                      </select>
+                  </div>
 
-                {listingCategory === 'Konut' ? (
-                    <>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><LayoutGrid size={12} className="mr-1"/> Oda Sayısı</label>
-                            <select 
-                                    value={estateData.roomCount} 
-                                    onChange={e => setEstateData({...estateData, roomCount: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black"
-                            >
-                                <option value="">Seçiniz</option>
-                                {ROOM_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Thermometer size={12} className="mr-1"/> Isıtma Tipi</label>
-                            <select 
-                                    value={estateData.heating} 
-                                    onChange={e => setEstateData({...estateData, heating: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black"
-                            >
-                                <option value="">Seçiniz</option>
-                                {HEATING_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Layers size={12} className="mr-1"/> Bulunduğu Kat</label>
-                            <select 
-                                    value={estateData.floor} 
-                                    onChange={e => setEstateData({...estateData, floor: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black"
-                            >
-                                <option value="">Seçiniz</option>
-                                {FLOOR_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-1 col-span-2">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Calendar size={12} className="mr-1"/> Bina Yaşı</label>
-                            <input 
-                                    value={estateData.age} 
-                                    onChange={e => setEstateData({...estateData, age: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                                    placeholder="Örn: 5, Sıfır" 
-                            />
-                        </div>
-                    </>
-                ) : (
-                    <>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Map size={12} className="mr-1"/> İmar Durumu</label>
-                            <select 
-                                    value={estateData.zoning} 
-                                    onChange={e => setEstateData({...estateData, zoning: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black"
-                            >
-                                <option value="">Seçiniz</option>
-                                {ZONING_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-                            </select>
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Grid3X3 size={12} className="mr-1"/> Ada</label>
-                            <input 
-                                    value={estateData.block} 
-                                    onChange={e => setEstateData({...estateData, block: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                                    placeholder="Örn: 123" 
-                            />
-                        </div>
-                        <div className="space-y-1">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Grid3X3 size={12} className="mr-1"/> Parsel</label>
-                            <input 
-                                    value={estateData.parcel} 
-                                    onChange={e => setEstateData({...estateData, parcel: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                                    placeholder="Örn: 4" 
-                            />
-                        </div>
-                        <div className="space-y-1 col-span-2">
-                            <label className="text-xs font-bold text-gray-500 flex items-center"><Maximize size={12} className="mr-1"/> KAKS / Emsal</label>
-                            <input 
-                                    value={estateData.kaks} 
-                                    onChange={e => setEstateData({...estateData, kaks: e.target.value})}
-                                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none text-black" 
-                                    placeholder="Örn: 0.30, 1.20" 
-                            />
-                        </div>
-                    </>
-                )}
-            </div>
-        </div>
+                  <div className="flex items-center space-x-4 py-2">
+                      <label className="flex items-center cursor-pointer">
+                          <input 
+                              type="radio" 
+                              name="type" 
+                              checked={estateData.type === 'Satılık'} 
+                              onChange={() => setEstateData({...estateData, type: 'Satılık'})}
+                              className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                          />
+                          <span className="ml-2 text-sm font-bold text-gray-700">Satılık</span>
+                      </label>
+                      <label className="flex items-center cursor-pointer">
+                          <input 
+                              type="radio" 
+                              name="type" 
+                              checked={estateData.type === 'Kiralık'} 
+                              onChange={() => setEstateData({...estateData, type: 'Kiralık'})}
+                              className="w-5 h-5 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                          />
+                          <span className="ml-2 text-sm font-bold text-gray-700">Kiralık</span>
+                      </label>
+                  </div>
+              </div>
 
-        {/* Description & Media */}
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-4">
-            <h3 className="font-bold text-gray-700 text-sm uppercase border-b border-gray-100 pb-2">Açıklama ve Medya</h3>
-            <div className="space-y-1">
-                <label className="text-xs font-bold text-gray-500 flex items-center"><FileText size={12} className="mr-1"/> Detaylı Açıklama</label>
-                <textarea 
-                    value={estateData.desc}
-                    onChange={e => setEstateData({...estateData, desc: e.target.value})}
-                    className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl font-medium focus:border-blue-500 outline-none h-32 resize-none text-black" 
-                    placeholder="İlan detaylarını buraya yazınız..." 
-                />
-            </div>
-            
-            <div className="border-2 border-dashed border-gray-300 rounded-xl p-6 flex flex-col items-center justify-center text-gray-400 hover:bg-gray-50 transition-colors cursor-pointer">
-                <Camera size={32} className="mb-2"/>
-                <span className="text-sm font-bold">Fotoğraf Yükle</span>
-                <span className="text-xs">(Simülasyon)</span>
-            </div>
-        </div>
+              {/* Category Specific Fields */}
+              {listingCategory === 'Konut' ? (
+                  <div className="space-y-4 pt-2 border-t border-gray-100">
+                      <div className="grid grid-cols-2 gap-4">
+                          <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Oda Sayısı</label>
+                              <select 
+                                  value={estateData.roomCount}
+                                  onChange={e => setEstateData({...estateData, roomCount: e.target.value})}
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                              >
+                                  <option value="">Seçiniz</option>
+                                  {ROOM_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                              </select>
+                          </div>
+                          <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Isıtma</label>
+                              <select 
+                                  value={estateData.heating}
+                                  onChange={e => setEstateData({...estateData, heating: e.target.value})}
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                              >
+                                  <option value="">Seçiniz</option>
+                                  {HEATING_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                              </select>
+                          </div>
+                          <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Bulunduğu Kat</label>
+                              <select 
+                                  value={estateData.floor}
+                                  onChange={e => setEstateData({...estateData, floor: e.target.value})}
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                              >
+                                  <option value="">Seçiniz</option>
+                                  {FLOOR_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                              </select>
+                          </div>
+                           <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Bina Yaşı</label>
+                              <input 
+                                  value={estateData.age}
+                                  onChange={e => setEstateData({...estateData, age: e.target.value})}
+                                  type="number"
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                                  placeholder="0" 
+                              />
+                          </div>
+                      </div>
+                  </div>
+              ) : (
+                  <div className="space-y-4 pt-2 border-t border-gray-100">
+                      <div>
+                           <label className="text-xs font-bold text-gray-500 mb-1 block">İmar Durumu</label>
+                           <select 
+                              value={estateData.zoning}
+                              onChange={e => setEstateData({...estateData, zoning: e.target.value})}
+                              className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                           >
+                               <option value="">Seçiniz</option>
+                               {ZONING_OPTIONS.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                           </select>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                          <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Ada</label>
+                              <input 
+                                  value={estateData.block}
+                                  onChange={e => setEstateData({...estateData, block: e.target.value})}
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                              />
+                          </div>
+                          <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Parsel</label>
+                              <input 
+                                  value={estateData.parcel}
+                                  onChange={e => setEstateData({...estateData, parcel: e.target.value})}
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                              />
+                          </div>
+                          <div>
+                              <label className="text-xs font-bold text-gray-500 mb-1 block">Kaks/Emsal</label>
+                              <input 
+                                  value={estateData.kaks}
+                                  onChange={e => setEstateData({...estateData, kaks: e.target.value})}
+                                  className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none"
+                              />
+                          </div>
+                      </div>
+                  </div>
+              )}
+              
+              <div>
+                  <label className="text-xs font-bold text-gray-500 mb-1 block">Açıklama</label>
+                  <textarea 
+                      value={estateData.desc}
+                      onChange={e => setEstateData({...estateData, desc: e.target.value})}
+                      className="w-full h-32 p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none resize-none" 
+                      placeholder="İlan detayları..." 
+                  />
+              </div>
 
-        <button onClick={handleEstatePublish} className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-blue-700 transition-colors">
-            İlanı Yayınla
-        </button>
-    </div>
+              <button onClick={handleEstatePublish} className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg hover:bg-blue-700 transition-colors">
+                  İlanı Yayınla
+              </button>
+          </div>
+     </div>
   );
 
-  const renderPhotoEditor = () => (
-    <div className="p-4 pb-32 space-y-5 animate-fadeIn">
-        <div className="flex items-center mb-4">
-            <button onClick={() => setEstateFlow('menu')} className="p-2 bg-white border border-gray-200 shadow-sm rounded-full mr-3 hover:bg-gray-100">
-                <ArrowLeft size={20} className="text-gray-700"/>
-            </button>
-            <h2 className="font-bold text-xl text-gray-800">Emlak Stüdyosu</h2>
-        </div>
-
-        <div className="bg-gray-900 rounded-2xl overflow-hidden aspect-square relative shadow-xl flex items-center justify-center">
-            <img 
-                src="https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&q=80&w=800" 
-                className={`w-full h-full object-cover transition-all duration-700 ${photoFilter === 'enhanced' ? 'brightness-110 contrast-110 saturate-110' : ''} ${photoFilter === 'hdr' ? 'brightness-105 contrast-125 saturate-105' : ''}`}
-                alt="Editing"
-            />
-            
-            {isProcessingPhoto && (
-                 <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center z-20 backdrop-blur-sm">
-                     <div className="w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                     <p className="text-white font-bold">Yapay Zeka İyileştiriyor...</p>
-                 </div>
-            )}
-
-            <div className="absolute bottom-4 left-4 bg-black/50 text-white px-3 py-1 rounded-full text-xs font-bold backdrop-blur-md">
-                {photoFilter === 'none' ? 'Orijinal' : photoFilter === 'enhanced' ? 'Akıllı İyileştirme' : 'HDR Modu'}
-            </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-3">
-             <button 
-                onClick={() => {
-                    setIsProcessingPhoto(true);
-                    setTimeout(() => { setIsProcessingPhoto(false); setPhotoFilter('enhanced'); }, 1500);
-                }}
-                className={`p-4 rounded-xl border-2 flex flex-col items-center justify-center space-y-2 transition-all ${photoFilter === 'enhanced' ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
-             >
-                 <Wand2 size={24}/>
-                 <span className="text-xs font-bold text-center">Otomatik İyileştir</span>
-             </button>
-             
-             <button 
-                 onClick={() => {
-                    setIsProcessingPhoto(true);
-                    setTimeout(() => { setIsProcessingPhoto(false); setPhotoFilter('hdr'); }, 1500);
-                }}
-                className={`p-4 rounded-xl border-2 flex flex-col items-center justify-center space-y-2 transition-all ${photoFilter === 'hdr' ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'}`}
-             >
-                 <Aperture size={24}/>
-                 <span className="text-xs font-bold text-center">HDR Modu</span>
-             </button>
-
-             <button 
-                 onClick={() => {
-                    setIsProcessingPhoto(true);
-                    setTimeout(() => { setIsProcessingPhoto(false); setPhotoFilter('none'); }, 500);
-                }}
-                className="p-4 rounded-xl border-2 border-gray-200 bg-white text-gray-600 hover:bg-gray-50 flex flex-col items-center justify-center space-y-2 transition-all"
-             >
-                 <RefreshCcw size={24}/>
-                 <span className="text-xs font-bold text-center">Sıfırla</span>
-             </button>
-        </div>
-
-        <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-             <h3 className="font-bold text-gray-800 text-sm mb-3">Manuel Ayarlar</h3>
-             <div className="space-y-4">
-                 <div className="flex items-center">
-                     <Sun size={16} className="text-gray-400 mr-3"/>
-                     <input type="range" className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"/>
-                 </div>
-                 <div className="flex items-center">
-                     <Crop size={16} className="text-gray-400 mr-3"/>
-                     <input type="range" className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"/>
-                 </div>
-             </div>
-        </div>
-
-        <button className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold text-lg shadow-lg hover:bg-indigo-700 flex items-center justify-center transition-colors">
-            <Download size={20} className="mr-2"/> Fotoğrafı Kaydet
-        </button>
-    </div>
-  );
+  if (subFlow === 'menu') return renderMenuBuilder();
+  if (subFlow === 'ad') return renderAdBuilder();
 
   const renderDynamicForm = () => {
     // Esnaf için Dinamik Formlar
     if (user?.type === 'business') {
       if (user.category === 'Emlak') {
-         if (estateFlow === 'menu') {
+         if (showEstateMenu) {
              return (
-                 <div className="p-4 pb-32 space-y-4 animate-fadeIn h-full flex flex-col justify-center">
-                      <h2 className="text-center font-bold text-2xl text-gray-800 mb-6">Ne Yapmak İstersiniz?</h2>
-                      
-                      <button 
-                        onClick={() => setEstateFlow('form')}
-                        className="w-full py-8 bg-gradient-to-r from-blue-600 to-blue-500 text-white rounded-3xl shadow-xl transform transition-transform active:scale-95 flex flex-col items-center justify-center group"
-                      >
-                          <div className="bg-white/20 p-4 rounded-full mb-3 group-hover:scale-110 transition-transform">
-                              <Home size={40} />
-                          </div>
-                          <span className="text-2xl font-bold">İlan Ver</span>
-                          <span className="text-blue-100 text-sm mt-1">Yeni mülk girişi yap</span>
-                      </button>
+                 <div className="p-4 space-y-4 animate-fadeIn">
+                     <h3 className="font-bold text-xl text-blue-600 mb-3 flex items-center"><Store className="mr-2"/> Emlakçı İşlemleri</h3>
+                     
+                     <button 
+                        onClick={() => setShowEstateMenu(false)}
+                        className="w-full bg-gradient-to-br from-blue-500 to-indigo-600 rounded-2xl p-6 flex flex-col items-start justify-between shadow-lg hover:scale-[1.02] transition-transform relative overflow-hidden group text-left h-40"
+                     >
+                        <div className="absolute right-0 bottom-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-6 -mb-6 pointer-events-none"></div>
+                        <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm text-white mb-auto">
+                            <Home size={28} />
+                        </div>
+                        <div>
+                            <h3 className="text-2xl font-bold text-white mb-1">İlan Ver</h3>
+                            <p className="text-blue-100 text-sm font-medium">Portföyünüze yeni bir mülk ekleyin.</p>
+                        </div>
+                        <div className="absolute top-4 right-4 bg-white/20 text-white p-2 rounded-full opacity-70 group-hover:opacity-100 transition-opacity">
+                            <ArrowRight size={20} />
+                        </div>
+                     </button>
 
-                      <button 
-                        onClick={() => setEstateFlow('photoEditor')}
-                        className="w-full py-8 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-3xl shadow-xl transform transition-transform active:scale-95 flex flex-col items-center justify-center group"
-                      >
-                          <div className="bg-white/20 p-4 rounded-full mb-3 group-hover:scale-110 transition-transform">
-                              <Wand2 size={40} />
-                          </div>
-                          <span className="text-2xl font-bold">Emlak Stüdyosu</span>
-                          <span className="text-indigo-100 text-sm mt-1">Fotoğrafları yapay zeka ile düzenle</span>
-                      </button>
+                     <button 
+                        onClick={() => setSubFlow('ad')} 
+                        className="w-full bg-white border border-indigo-100 p-4 rounded-2xl flex items-center shadow-sm hover:bg-indigo-50 transition-colors group"
+                     >
+                         <div className="bg-indigo-100 p-2 rounded-lg text-indigo-600 mr-4 group-hover:bg-white group-hover:text-indigo-700 transition-colors">
+                             <TrendingUp size={24} />
+                         </div>
+                         <div className="text-left">
+                             <h4 className="font-bold text-gray-800">Reklam Ver</h4>
+                             <p className="text-xs text-gray-500">Mevcut ilanlarınızı öne çıkarın.</p>
+                         </div>
+                     </button>
                  </div>
              );
          }
-         if (estateFlow === 'form') return renderRealEstateForm();
-         if (estateFlow === 'photoEditor') return renderPhotoEditor();
+         return renderRealEstateForm();
       }
-      if (user.category === 'Yemek') {
-         return (
-            <div className="p-4 space-y-4">
-               <h3 className="font-bold text-xl text-orange-600 mb-3 flex items-center"><ChefHat className="mr-2"/> Restoran İşlemleri</h3>
-               
-               <button onClick={() => setSubFlow('menu')} className="w-full bg-orange-50 text-orange-700 p-4 rounded-xl font-bold border border-orange-100 flex items-center justify-center shadow-sm hover:bg-orange-100 transition-colors">
-                  <Utensils className="mr-2"/> Günün Menüsünü Ekle
-               </button>
-
-               <button onClick={handleCallCourier} className="w-full bg-blue-50 text-blue-700 p-4 rounded-xl font-bold border border-blue-100 flex items-center justify-center shadow-sm hover:bg-blue-100 transition-colors">
-                  <Bike className="mr-2"/> Kurye Çağır
-               </button>
-            </div>
-         );
-      }
-      if (user.category === 'Sağlık') {
-          return (
-              <div className="p-4 space-y-4">
-                  <h3 className="font-bold text-xl text-red-600 mb-3 flex items-center"><Store className="mr-2"/> Eczane İşlemleri</h3>
-                  
-                  <div className="bg-white p-4 rounded-xl shadow-sm border border-red-100 flex justify-between items-center">
-                      <span className="font-bold text-gray-700">Nöbet Durumu</span>
-                      <button className="bg-red-100 text-red-600 px-4 py-1.5 rounded-full text-sm font-bold">Aktif Değil</button>
-                  </div>
-
-                  <button className="w-full bg-red-50 text-red-700 p-4 rounded-xl font-bold border border-red-100 flex items-center justify-center shadow-sm hover:bg-red-100 transition-colors">
-                      <MessageCircle className="mr-2"/> Duyuru / Uyarı Ekle
-                  </button>
-              </div>
-          );
-      }
-      if (user.category === 'Fırın') {
-        return (
-            <div className="p-4 space-y-4">
-                <h3 className="font-bold text-xl text-yellow-600 mb-3 flex items-center"><Store className="mr-2"/> Fırın İşlemleri</h3>
-                
-                <button className="w-full bg-yellow-50 text-yellow-700 p-4 rounded-xl font-bold border border-yellow-100 flex items-center justify-center shadow-sm hover:bg-yellow-100 transition-colors">
-                    <Sparkles className="mr-2"/> Sıcak Ekmek Çıktı!
-                </button>
-
-                <button className="w-full bg-orange-50 text-orange-700 p-4 rounded-xl font-bold border border-orange-100 flex items-center justify-center shadow-sm hover:bg-orange-100 transition-colors">
-                    <Plus className="mr-2"/> Ürün Ekle
-                </button>
-            </div>
-        );
-      }
-      if (user.category === 'Hizmet') {
-        return (
-            <div className="p-4 space-y-4">
-                <h3 className="font-bold text-xl text-slate-600 mb-3 flex items-center"><Store className="mr-2"/> Servis İşlemleri</h3>
-                
-                <button className="w-full bg-slate-50 text-slate-700 p-4 rounded-xl font-bold border border-slate-100 flex items-center justify-center shadow-sm hover:bg-slate-100 transition-colors">
-                    <Plus className="mr-2"/> Randevu Saati Aç
-                </button>
-            </div>
-        );
-      }
+      
+      // Other Business Types...
       return (
          <div className="p-4 space-y-4">
-            <h3 className="font-bold text-xl text-indigo-600 mb-3 flex items-center"><Store className="mr-2"/> Genel İşletme Gönderisi</h3>
+            <h3 className="font-bold text-xl text-indigo-600 mb-3 flex items-center"><Store className="mr-2"/> İşletme Paneli</h3>
+            
+            <button onClick={() => setSubFlow('ad')} className="w-full bg-gradient-to-r from-indigo-600 to-violet-600 text-white p-4 rounded-xl font-bold shadow-lg flex items-center justify-center hover:opacity-90 transition-opacity">
+                <Megaphone className="mr-2"/> Sponsorlu Reklam Oluştur
+            </button>
+
+            <div className="grid grid-cols-2 gap-4">
+                {user.category === 'Yemek' && (
+                    <>
+                        <button onClick={() => setSubFlow('menu')} className="bg-orange-50 text-orange-700 p-4 rounded-xl font-bold border border-orange-100 flex flex-col items-center justify-center shadow-sm hover:bg-orange-100">
+                            <Utensils size={24} className="mb-2"/> Menü Ekle
+                        </button>
+                        <button onClick={handleCallCourier} className="bg-blue-50 text-blue-700 p-4 rounded-xl font-bold border border-blue-100 flex flex-col items-center justify-center shadow-sm hover:bg-blue-100">
+                            <Bike size={24} className="mb-2"/> Kurye Çağır
+                        </button>
+                    </>
+                )}
+                {user.category === 'Fırın' && (
+                    <button className="col-span-2 bg-yellow-50 text-yellow-700 p-4 rounded-xl font-bold border border-yellow-100 flex items-center justify-center shadow-sm hover:bg-yellow-100">
+                        <Sparkles className="mr-2"/> Sıcak Ekmek Çıktı!
+                    </button>
+                )}
+            </div>
+
             <textarea className="w-full p-3 bg-gray-50 rounded-lg border h-32 mb-4" placeholder="Müşterilerinize duyuru yapın..." />
-            <button onClick={()=>onAddPost({id: Date.now(), content:"Yeni duyuru", user:user.name, time:"Şimdi", avatar:user.name[0], likes:0, comments:0})} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold">Paylaş</button>
+            <button onClick={()=>onAddPost({
+                id: Date.now(), 
+                type: 'business',
+                content:"Yeni duyuru", 
+                user: {
+                    id: user.id,
+                    name: user.name,
+                    avatar: user.avatar || user.name[0],
+                    type: user.type === 'business' ? 'business' : 'personal',
+                    verified: user.isVerified
+                },
+                timestamp:"Şimdi", 
+                likes:0, 
+                comments:0,
+                shares:0
+            })} className="w-full bg-gray-800 text-white py-3 rounded-xl font-bold">Normal Gönderi Paylaş</button>
          </div>
       );
     }
@@ -880,7 +799,7 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
     return (
       <div className="p-4">
         <div className="flex space-x-2 mb-6 overflow-x-auto no-scrollbar">
-           {[{id:'post', label:'Gönderi', icon:<MessageCircle size={16}/>}, {id:'listing', label:'İlan (2.El)', icon:<Box size={16}/>}, {id:'complaint', label:'Şikayet/Talep', icon:<AlertTriangle size={16}/>}].map(t => (
+           {[{id:'post', label:'Meydan Gönderisi', icon:<MessageCircle size={16}/>}, {id:'listing', label:'İlan (2.El)', icon:<Box size={16}/>}, {id:'complaint', label:'Şikayet/Talep', icon:<AlertTriangle size={16}/>}].map(t => (
              <button key={t.id} onClick={()=>setAddType(t.id)} className={`flex items-center px-4 py-3 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${addType===t.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'bg-white text-gray-500 border border-gray-200'}`}>
                {t.icon}<span className="ml-2">{t.label}</span>
              </button>
@@ -889,8 +808,52 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
 
         {addType === 'post' && (
            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 animate-fadeIn">
-              <textarea className="w-full h-40 p-3 bg-gray-50 rounded-xl border-none resize-none focus:ring-2 focus:ring-indigo-100 outline-none" placeholder="Ne paylaşmak istersiniz? (Köy Meydanı)" />
-              <button onClick={()=>onAddPost({id: Date.now(), content:"Yeni bireysel gönderi", user:user.name, time:"Şimdi", avatar:user.name[0], likes:0, comments:0})} className="w-full mt-4 bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold shadow-lg">Paylaş</button>
+              <div className="mb-3 flex space-x-2 overflow-x-auto no-scrollbar">
+                  <button 
+                    onClick={() => setSelectedPostType('personal')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${selectedPostType === 'personal' ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-500'}`}
+                  >
+                      Standart
+                  </button>
+                  <button 
+                    onClick={() => setSelectedPostType('question')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors flex items-center ${selectedPostType === 'question' ? 'bg-purple-100 text-purple-700' : 'bg-gray-100 text-gray-500'}`}
+                  >
+                      <HelpCircle size={12} className="mr-1"/> Soru
+                  </button>
+                  <button 
+                    onClick={() => setSelectedPostType('problem')}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors flex items-center ${selectedPostType === 'problem' ? 'bg-orange-100 text-orange-700' : 'bg-gray-100 text-gray-500'}`}
+                  >
+                      <AlertTriangle size={12} className="mr-1"/> Sorun Bildir
+                  </button>
+              </div>
+
+              <textarea 
+                value={postText}
+                onChange={(e) => setPostText(e.target.value)}
+                className="w-full h-32 p-3 bg-gray-50 rounded-xl border-none resize-none focus:ring-2 focus:ring-indigo-100 outline-none text-gray-900" 
+                placeholder={selectedPostType === 'problem' ? "Sorunu ve konumunu detaylıca anlatın..." : "Köy meydanında ne paylaşmak istersin?"}
+              />
+              
+              <div className="mt-3">
+                  <label className="text-xs font-bold text-gray-500 flex items-center mb-1"><MapPin size={12} className="mr-1"/> Konum Seçimi (Hangi Köy?)</label>
+                  <select 
+                    value={selectedVillage}
+                    onChange={(e) => setSelectedVillage(e.target.value)}
+                    className="w-full p-2 bg-gray-50 rounded-lg border border-gray-200 text-xs text-gray-800"
+                  >
+                      <option value="">Genel (Tüm Çatalca)</option>
+                      {VILLAGES.map(v => <option key={v} value={v}>{v}</option>)}
+                  </select>
+              </div>
+
+              <div className="flex justify-between items-center mt-4">
+                   <button className="p-2 text-gray-400 hover:bg-gray-100 rounded-full">
+                       <ImageIcon size={20}/>
+                   </button>
+                   <button onClick={handleStandardPostPublish} className="bg-indigo-600 text-white px-6 py-2 rounded-xl font-bold shadow-lg hover:bg-indigo-700">Paylaş</button>
+              </div>
            </div>
         )}
 
@@ -904,16 +867,17 @@ export const AddContentView: React.FC<AddContentViewProps> = ({ user, onAddPost,
         
         {addType === 'complaint' && (
            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4 animate-fadeIn">
+              <div className="bg-blue-50 p-3 rounded-lg border border-blue-100 text-blue-700 text-xs font-bold flex items-center">
+                  <Info size={16} className="mr-2"/> Bu bildirimler doğrudan belediye sistemine düşecektir.
+              </div>
               <input className="w-full p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none" placeholder="Şikayet Konusu" />
-              <textarea className="w-full h-32 p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none" placeholder="Detaylı Açıklama (Belediye veya Muhtarlığa iletilecek)" />
+              <textarea className="w-full h-32 p-3 bg-gray-50 rounded-xl border border-gray-200 outline-none" placeholder="Detaylı Açıklama (Konum belirtiniz)" />
               <button onClick={()=>onAddComplaint({id: Date.now(), title:"Yeni Şikayet", status:"İletildi", desc:"..."})} className="w-full bg-red-600 text-white py-4 rounded-xl font-bold shadow-lg">Şikayeti Gönder</button>
            </div>
         )}
       </div>
     );
   };
-
-  if (subFlow === 'menu') return renderMenuBuilder();
 
   return (
     <div className="min-h-screen bg-gray-50 pb-32 pt-safe">

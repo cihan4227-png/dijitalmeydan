@@ -13,6 +13,34 @@ export interface User {
   isOpen?: boolean; // Only for business
   phone?: string; // Only for business
   desc?: string; // Only for business
+  badges?: string[]; // Gamification badges
+  isVerified?: boolean;
+  username?: string; // @username
+  documentsSubmitted?: boolean;
+  wallet?: Wallet; // Business Wallet
+  courierProfile?: CourierProfile; // Courier Specifics
+}
+
+export interface Wallet {
+  balance: number;
+  transactions: Transaction[];
+}
+
+export interface Transaction {
+  id: number;
+  type: 'credit' | 'debit';
+  amount: number;
+  description: string;
+  date: string;
+}
+
+export interface AdPerformance {
+  id: string;
+  impressions: number;
+  clicks: number;
+  ctr: number;
+  cost: number;
+  status: 'active' | 'completed' | 'paused';
 }
 
 export interface Story {
@@ -59,18 +87,69 @@ export interface MenuTemplate {
   location?: string; // Business location
 }
 
+export type PostType = 'business' | 'personal' | 'real_estate' | 'official' | 'event' | 'question' | 'problem';
+
 export interface Post {
   id: number;
-  user: string;
-  avatar: string;
-  userType?: string;
-  time: string;
-  content?: string; // Content is optional if we have a template
-  templateType?: 'menu'; // Future: 'discount', 'event', etc.
+  type: PostType;
+  user: {
+    id: string;
+    name: string;
+    avatar: string;
+    type: 'personal' | 'business' | 'official';
+    verified?: boolean;
+  };
+  timestamp: string;
+  village?: string; // Location tag
+  
+  // Content
+  title?: string; // Added title field
+  content?: string; // Main text
+  images?: string[]; // Array of images
+  
+  // Business specific
+  businessCategory?: string; // e.g. Restaurant, Market
+  rating?: number;
+  dealTitle?: string; // "Daily Offer"
+  features?: string[]; // ["Wifi", "Delivery"]
+  
+  // Real Estate specific
+  price?: string;
+  estateSpecs?: {
+    roomCount?: string;
+    m2?: string;
+    floor?: string;
+    type?: string; // Satılık/Kiralık
+  };
+  
+  // Event specific
+  eventDate?: {
+    day: string;
+    month: string;
+    time: string;
+  };
+  eventLocation?: string;
+  
+  // Official specific
+  officialLevel?: 'info' | 'warning' | 'alert';
+  
+  // Menu
+  templateType?: 'menu'; 
   menuData?: MenuTemplate;
-  image?: string;
+  
+  // Problem/Complaint specific
+  problemStatus?: string;
+
+  // Sponsored / Ad Specs
+  isSponsored?: boolean;
+  adDuration?: number; // days
+  ctaText?: string;
+  ctaLink?: string;
+
+  // Stats
   likes: number;
   comments: number;
+  shares: number;
 }
 
 export interface Complaint {
@@ -104,4 +183,39 @@ export interface Message {
   text: string;
   timestamp: string; // ISO string or simple time format
   isRead: boolean;
+}
+
+export interface Trend {
+  id: number;
+  topic: string;
+  count: string;
+}
+
+// --- COURIER TYPES ---
+
+export interface CourierProfile {
+  vehicle: 'motor' | 'car' | 'foot';
+  pricing: {
+    base: number;
+    perKm: number;
+  };
+  speedScore: string; // e.g. "25 dk"
+  isOnline: boolean;
+}
+
+export type DeliveryStatus = 'pending' | 'accepted' | 'picked_up' | 'delivered' | 'cancelled';
+
+export interface DeliveryRequest {
+  id: number;
+  customerId: string;
+  courierId?: string;
+  from: string;
+  to: string;
+  type: 'document' | 'box' | 'food' | 'heavy';
+  note?: string;
+  price: number;
+  distance: string;
+  status: DeliveryStatus;
+  timestamp: string;
+  courier?: User; // Hydrated courier object
 }

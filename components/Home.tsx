@@ -3,7 +3,7 @@ import React, { useMemo } from 'react';
 import { 
   Utensils, MapPin, Stethoscope, Bus, ShoppingBag, Globe, 
   Wrench, Calendar, TreePine, Grid, Flame, Star, Sparkles, ArrowLeft,
-  ChevronRight, AlertCircle
+  ChevronRight, AlertCircle, Bike
 } from 'lucide-react';
 import { Story, Business } from '../types';
 
@@ -13,6 +13,8 @@ interface HomeViewProps {
   activeCategory: string | null;
   setActiveCategory: (cat: string | null) => void;
   businessData: Business[];
+  searchTerm?: string;
+  onCallCourier?: () => void;
 }
 
 const calculateAIScore = () => Math.floor(Math.random() * 100); 
@@ -63,7 +65,7 @@ const CategoryPage = ({ category, onBack, businessData }: { category: string, on
   );
 };
 
-export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onStoryClick, activeCategory, setActiveCategory, businessData }) => {
+export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onStoryClick, activeCategory, setActiveCategory, businessData, searchTerm, onCallCourier }) => {
   if (activeCategory) {
     return <CategoryPage category={activeCategory} onBack={() => setActiveCategory(null)} businessData={businessData} />;
   }
@@ -71,6 +73,27 @@ export const HomeView: React.FC<HomeViewProps> = ({ setActiveTab, onStoryClick, 
   return (
     <div className="pb-32 space-y-6 animate-fadeIn pt-4">
       
+      {/* HERO: CALL COURIER */}
+      <div className="px-4">
+          <button 
+            onClick={onCallCourier}
+            className="w-full h-24 bg-gradient-to-r from-cyan-500 to-blue-600 rounded-3xl shadow-lg shadow-cyan-200 relative overflow-hidden flex items-center justify-between px-6 group active:scale-[0.98] transition-transform"
+          >
+              {/* Background Patterns */}
+              <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
+              <div className="absolute -right-10 -top-10 w-40 h-40 bg-white/10 rounded-full blur-2xl"></div>
+              
+              <div className="relative z-10 text-left">
+                  <h2 className="text-2xl font-black text-white italic tracking-tight drop-shadow-md">HEMEN<br/>KURYE ÇAĞIR</h2>
+                  <p className="text-cyan-100 text-xs font-bold mt-1 flex items-center"><Bike size={12} className="mr-1"/> 15 Dakikada Kapında</p>
+              </div>
+              
+              <div className="relative z-10 w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
+                  <Bike size={28} className="text-cyan-600" />
+              </div>
+          </button>
+      </div>
+
       {/* PROMOTIONAL SLIDER (MONETIZATION) - Redesigned */}
       <div className="px-4">
          <div className="flex justify-between items-center mb-3">

@@ -1,8 +1,8 @@
 
-import { Business, Complaint, Listing, Post, Story, User, Message } from "./types";
+import { Business, Complaint, Listing, Post, Story, User, Message, Trend } from "./types";
 import { 
   Stethoscope, Utensils, Wrench, ShoppingBag, Bus, ShoppingCart, 
-  Scissors, Home, Beef, Coffee, Shirt, Truck
+  Scissors, Home, Beef, Coffee, Shirt, Truck, Bike
 } from 'lucide-react';
 
 export const BUSINESS_CATEGORIES = [
@@ -16,6 +16,23 @@ export const BUSINESS_CATEGORIES = [
   { id: 'Giyim', label: 'Giyim/Tuhafiye', icon: Shirt, color: 'pink' },
   { id: 'Kuaför', label: 'Kuaför/Berber', icon: Scissors, color: 'purple' },
   { id: 'Ulaşım', label: 'Taksi/Nakliye', icon: Truck, color: 'indigo' },
+  { id: 'Kurye', label: 'Kurye/Lojistik', icon: Bike, color: 'cyan' },
+];
+
+export const VILLAGES = [
+    "Çatalca Merkez", "Akalan", "Atatürk", "Aydınlar", "Bahşayiş", "Başak", "Belgrat", 
+    "Celepköy", "Çakıl", "Çanakça", "Çiftlikköy", "Dağyenice", "Elbasan", "Fatih", 
+    "Ferhatpaşa", "Gökçeali", "Gümüşpınar", "Hallaçlı", "Hisarbeyli", "İhsaniye", 
+    "İnceğiz", "İzzettin", "Kabakça", "Kaleiçi", "Kalfa", "Karacaköy", "Karamandere", 
+    "Kestanelik", "Kızılcaali", "Muratbey", "Nakkaş", "Oklalı", "Ormanlı", "Ovayenice", 
+    "Örcünlü", "Subaşı", "Yalıköy", "Yaylacık", "Yazlık"
+];
+
+export const TRENDS: Trend[] = [
+    { id: 1, topic: "#KalfaköyYolu", count: "1.2b Paylaşım" },
+    { id: 2, topic: "#ErguvanFestivali", count: "850 Paylaşım" },
+    { id: 3, topic: "#PazarFiyatları", count: "420 Paylaşım" },
+    { id: 4, topic: "#SuKesintisi", count: "300 Paylaşım" },
 ];
 
 export const STORIES_DATA: Story[] = [
@@ -39,9 +56,102 @@ export const SECOND_HAND_DATA: Listing[] = [
   { id: 103, title: "Çocuk Çalışma Masası", location: "Kaleiçi", price: "750", type: "İkinci El", category: 'secondHand', image: "https://images.unsplash.com/photo-1519682577862-22b62b24e491?auto=format&fit=crop&q=80&w=800", owner: "Ayşe Demir", ownerId: 'u2', desc: "Beyaz renk, sağlam.", date: "5 gün önce" },
 ];
 
+// --- NEW FEED DATA (MIXED CONTENT) ---
 export const FORUM_DATA_INIT: Post[] = [
-  { id: 1, user: "Ahmet Yılmaz", avatar: "AY", userType: "Bireysel", time: "2 saat önce", content: "Bu hafta sonu İnceğiz Mağaraları tarafında yürüyüş yapacak bir grup var mı? Havalar çok güzel.", image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&q=80&w=800", likes: 24, comments: 5 },
-  { id: 2, user: "Muhtarın Yeri", avatar: "MY", userType: "Kurumsal", time: "5 saat önce", content: "Köy meydanındaki çeşme onarımı tamamlanmıştır.", likes: 56, comments: 12 },
+  // 1. OFFICIAL ALERT
+  { 
+    id: 1, 
+    type: 'official', 
+    user: { id: 'admin', name: 'Çatalca Belediyesi', avatar: 'ÇB', type: 'official', verified: true },
+    timestamp: '1 saat önce',
+    officialLevel: 'warning',
+    content: 'İlçemiz genelinde yapılacak olan yol bakım çalışmaları nedeniyle Kalfaköy girişi 2 saat süreyle trafiğe kapalı olacaktır. Lütfen alternatif güzergahları kullanınız.',
+    likes: 245, comments: 34, shares: 56 
+  },
+  // 2. BUSINESS OFFER (Restaurant)
+  { 
+    id: 2, 
+    type: 'business',
+    user: { id: 'b1', name: 'Tarihi Köfteci Ali', avatar: 'KA', type: 'business', verified: true },
+    timestamp: '30 dk önce',
+    village: 'Merkez',
+    businessCategory: 'Restoran',
+    dealTitle: '🔥 Haftasonu Menüsü',
+    content: 'Bu haftasonuna özel Köfte + Piyaz menülerimizde %20 indirim! Ailenizle bekleriz.',
+    images: ["https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&q=80&w=800"],
+    features: ['Paket Servis', 'Otopark', 'Aile Salonu'],
+    likes: 120, comments: 12, shares: 5
+  },
+  // 3. REAL ESTATE LISTING
+  {
+    id: 3,
+    type: 'real_estate',
+    user: { id: 'b3', name: 'Güven Emlak', avatar: 'GE', type: 'business', verified: true },
+    timestamp: '2 saat önce',
+    village: 'Subaşı',
+    price: '6.500.000',
+    estateSpecs: { m2: '150', roomCount: '3+1', floor: '2. Kat', type: 'Satılık' },
+    content: 'Subaşı merkezde, iskanı alınmış, doğa manzaralı satılık daire. Krediye uygundur.',
+    images: ["https://images.unsplash.com/photo-1600596542815-22b4899975d6?auto=format&fit=crop&q=80&w=800"],
+    likes: 45, comments: 8, shares: 12
+  },
+  // 4. PERSONAL POST (Social)
+  {
+    id: 4,
+    type: 'personal',
+    user: { id: 'u1', name: 'Ahmet Yılmaz', avatar: 'AY', type: 'personal', verified: true },
+    timestamp: '3 saat önce',
+    village: 'İnceğiz',
+    content: 'Bugün İnceğiz mağaraları tarafında hava harika. Yürüyüş için ideal bir gün. 🌳☀️',
+    images: ["https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&q=80&w=800"],
+    likes: 89, comments: 14, shares: 2
+  },
+  // 5. EVENT POST
+  {
+    id: 5,
+    type: 'event',
+    user: { id: 'admin2', name: 'Kültür Komitesi', avatar: 'KK', type: 'official', verified: true },
+    timestamp: 'Dün',
+    village: 'Kaleiçi',
+    title: 'Yazlık Sinema Günleri',
+    eventDate: { day: '15', month: 'TEM', time: '21:00' },
+    eventLocation: 'Cumhuriyet Meydanı',
+    content: 'Bu akşam "Selvi Boylum Al Yazmalım" gösterimi ile yazlık sinema günlerimiz başlıyor. Patlamış mısırlar bizden!',
+    images: ["https://images.unsplash.com/photo-1517604931442-710e860529f0?auto=format&fit=crop&q=80&w=800"],
+    likes: 340, comments: 45, shares: 100
+  }
+];
+
+// --- SPONSORED ADS ---
+export const MOCK_ADS: Post[] = [
+    {
+        id: 901,
+        type: 'business',
+        isSponsored: true,
+        user: { id: 'b2', name: 'Merkez Eczanesi', avatar: 'ME', type: 'business', verified: true },
+        timestamp: 'Sponsorlu',
+        businessCategory: 'Sağlık',
+        dealTitle: 'Vitamin Günleri Başladı',
+        content: 'Tüm vitamin ve destek ürünlerinde %15 indirim! Sağlığınız için en iyisi.',
+        images: ["https://images.unsplash.com/photo-1585435557343-3b092031a831?auto=format&fit=crop&q=80&w=800"],
+        features: ['Ücretsiz Danışmanlık'],
+        likes: 450, comments: 12, shares: 5,
+        ctaText: "Fırsatı İncele"
+    },
+    {
+        id: 902,
+        type: 'real_estate',
+        isSponsored: true,
+        user: { id: 'b3', name: 'Güven Emlak', avatar: 'GE', type: 'business', verified: true },
+        timestamp: 'Sponsorlu',
+        village: 'Gökçeali',
+        price: '12.500.000',
+        estateSpecs: { m2: '350', roomCount: '5+1', floor: 'Villa', type: 'Satılık' },
+        content: 'Gökçeali\'de havuzlu, 1 dönüm bahçe içinde lüks villa. Hayallerinizdeki yaşam burada.',
+        images: ["https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&q=80&w=800"],
+        likes: 890, comments: 45, shares: 120,
+        ctaText: "Randevu Al"
+    }
 ];
 
 export const COMPLAINTS_DATA_INIT: Complaint[] = [
@@ -94,13 +204,76 @@ export const GENERATED_BUSINESS_DATA: Business[] = [
 ];
 
 export const USERS: User[] = [
-  { id: 'u1', type: 'personal', name: 'Ahmet Yılmaz', avatar: 'AY', bio: 'Doğa tutkunu, kampçı.' },
-  { id: 'u2', type: 'personal', name: 'Ayşe Demir', avatar: 'AD', bio: 'Öğretmen, kitap sever.' },
-  { id: 'b1', type: 'business', category: 'Yemek', name: 'Tarihi Köfteci Ali', avatar: 'KA', bio: '1980\'den beri lezzet.', cover: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&q=80&w=800', address: 'Meydan No:5', rating: 4.9, hours: '10:00-22:00', isOpen: true, phone: '0212 789 1111', desc: 'Meşhur Çatalca Köftesi.' },
-  { id: 'b2', type: 'business', category: 'Sağlık', name: 'Merkez Eczanesi', avatar: 'ME', bio: 'Sağlığınız bize emanet.', cover: 'https://images.unsplash.com/photo-1585435557343-3b092031a831?auto=format&fit=crop&q=80&w=800', address: 'Cumhuriyet Cad.', rating: 4.8, hours: '08:30-19:00', isOpen: true, phone: '0212 789 2222', desc: 'İlaç ve dermokozmetik.' },
-  { id: 'b3', type: 'business', category: 'Emlak', name: 'Güven Emlak', avatar: 'GE', bio: 'Güvenilir yatırım.', cover: 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=800', address: 'Lise Yolu', rating: 4.5, hours: '09:00-18:00', isOpen: true, phone: '0532 123 4567', desc: 'Arsa ve konut danışmanlığı.' },
-  { id: 'b4', type: 'business', category: 'Hizmet', name: 'Usta Oto Tamir', avatar: 'UO', bio: 'Yolda kalmazsınız.', cover: 'https://images.unsplash.com/photo-1625047509168-a7026f36de04?auto=format&fit=crop&q=80&w=800', address: 'Sanayi Sitesi', rating: 4.6, hours: '08:00-20:00', isOpen: true, phone: '0533 987 6543', desc: 'Her marka araç bakımı.' },
-  { id: 'b5', type: 'business', category: 'Fırın', name: 'Tarihi Taş Fırın', avatar: 'TF', bio: '1950\'den beri sıcak.', cover: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=800', address: 'Kaleiçi', rating: 4.9, hours: '06:00-22:00', isOpen: true, phone: '0212 789 4444', desc: 'Odun ateşinde ekmek ve simit.' },
+  { id: 'u1', type: 'personal', name: 'Ahmet Yılmaz', avatar: 'AY', username: '@ahmet_y', bio: 'Doğa tutkunu, kampçı.', badges: ["Haberci Ustası", "Doğa Sever"], isVerified: true },
+  { id: 'u2', type: 'personal', name: 'Ayşe Demir', avatar: 'AD', username: '@ayse_d', bio: 'Öğretmen, kitap sever.', badges: ["Yardımsever"] },
+  { 
+      id: 'b1', type: 'business', category: 'Yemek', name: 'Tarihi Köfteci Ali', avatar: 'KA', username: '@kofteciali', bio: '1980\'den beri lezzet.', cover: 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&q=80&w=800', address: 'Meydan No:5', rating: 4.9, hours: '10:00-22:00', isOpen: true, phone: '0212 789 1111', desc: 'Meşhur Çatalca Köftesi.', isVerified: true,
+      wallet: {
+          balance: 1250,
+          transactions: [
+              { id: 1, type: 'credit', amount: 500, description: 'Bakiye Yükleme', date: 'Bugün' },
+              { id: 2, type: 'debit', amount: 50, description: 'Reklam - Günlük', date: 'Dün' }
+          ]
+      }
+  },
+  { 
+      id: 'b2', type: 'business', category: 'Sağlık', name: 'Merkez Eczanesi', avatar: 'ME', username: '@merkezeczane', bio: 'Sağlığınız bize emanet.', cover: 'https://images.unsplash.com/photo-1585435557343-3b092031a831?auto=format&fit=crop&q=80&w=800', address: 'Cumhuriyet Cad.', rating: 4.8, hours: '08:30-19:00', isOpen: true, phone: '0212 789 2222', desc: 'İlaç ve dermokozmetik.', isVerified: true,
+      wallet: {
+          balance: 3000,
+          transactions: [
+              { id: 1, type: 'credit', amount: 3000, description: 'Bakiye Yükleme', date: 'Bugün' }
+          ]
+      }
+  },
+  { 
+      id: 'b3', type: 'business', category: 'Emlak', name: 'Güven Emlak', avatar: 'GE', username: '@guvenemlak', bio: 'Güvenilir yatırım.', cover: 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&q=80&w=800', address: 'Lise Yolu', rating: 4.5, hours: '09:00-18:00', isOpen: true, phone: '0532 123 4567', desc: 'Arsa ve konut danışmanlığı.',
+      wallet: {
+          balance: 5000,
+          transactions: []
+      }
+  },
+  { id: 'b4', type: 'business', category: 'Hizmet', name: 'Usta Oto Tamir', avatar: 'UO', username: '@ustaoto', bio: 'Yolda kalmazsınız.', cover: 'https://images.unsplash.com/photo-1625047509168-a7026f36de04?auto=format&fit=crop&q=80&w=800', address: 'Sanayi Sitesi', rating: 4.6, hours: '08:00-20:00', isOpen: true, phone: '0533 987 6543', desc: 'Her marka araç bakımı.' },
+  { id: 'b5', type: 'business', category: 'Fırın', name: 'Tarihi Taş Fırın', avatar: 'TF', username: '@tasfirin', bio: '1950\'den beri sıcak.', cover: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&q=80&w=800', address: 'Kaleiçi', rating: 4.9, hours: '06:00-22:00', isOpen: true, phone: '0212 789 4444', desc: 'Odun ateşinde ekmek ve simit.' },
+];
+
+// MOCK COURIERS
+export const COURIERS: User[] = [
+  {
+    id: 'c1',
+    type: 'business',
+    category: 'Kurye',
+    name: 'Hızlı Kurye Ahmet',
+    avatar: 'AH',
+    username: '@hizli_ahmet',
+    bio: '7/24 Moto Kurye hizmeti.',
+    rating: 4.9,
+    isOpen: true,
+    isVerified: true,
+    courierProfile: {
+      vehicle: 'motor',
+      pricing: { base: 50, perKm: 10 },
+      speedScore: '15-25 dk',
+      isOnline: true
+    }
+  },
+  {
+    id: 'c2',
+    type: 'business',
+    category: 'Kurye',
+    name: 'Flash Teslimat',
+    avatar: 'FT',
+    username: '@flash_teslimat',
+    bio: 'Şehir içi en hızlı araçlı kurye.',
+    rating: 4.7,
+    isOpen: true,
+    isVerified: true,
+    courierProfile: {
+      vehicle: 'car',
+      pricing: { base: 80, perKm: 12 },
+      speedScore: '30-45 dk',
+      isOnline: true
+    }
+  }
 ];
 
 export const MOCK_MESSAGES: Message[] = [
